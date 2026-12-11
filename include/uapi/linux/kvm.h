@@ -1000,6 +1000,7 @@ struct kvm_enable_cap {
 #define KVM_CAP_PPC_COMPAT_CAPS 250
 #define KVM_CAP_ARM_PMU_V3_STRICT 251
 #define KVM_CAP_GUEST_MEMFD_MEMORY_ATTRIBUTES 252
+#define KVM_CAP_MIGRATE_NEGOTIATE 255
 
 struct kvm_irq_routing_irqchip {
 	__u32 irqchip;
@@ -1355,6 +1356,9 @@ struct kvm_s390_keyop {
 #define KVM_GET_DEVICE_ATTR	  _IOW(KVMIO,  0xe2, struct kvm_device_attr)
 #define KVM_HAS_DEVICE_ATTR	  _IOW(KVMIO,  0xe3, struct kvm_device_attr)
 
+/* Available with KVM_CAP_MIGRATE_NEGOTIATE */
+#define KVM_MIGRATE_NEGOTIATE	  _IOWR(KVMIO, 0xe5, struct kvm_migrate_negotiate)
+
 /*
  * ioctls for vcpu fds
  */
@@ -1688,6 +1692,24 @@ struct kvm_pre_fault_memory {
 	__u64 size;
 	__u64 flags;
 	__u64 padding[5];
+};
+
+/* Values of kvm_migrate_negotiate.result */
+enum {
+	KVM_NEGOTIATE_CONTINUE	= 0,	/* send the out buffer to the peer */
+	KVM_NEGOTIATE_DONE	= 1,	/* negotiation is complete */
+	KVM_NEGOTIATE_CANCEL	= 2,	/* negotiation failed, cancel migration */
+};
+
+struct kvm_migrate_negotiate {
+	__u64 in_addr;		/* in: blob received from the peer */
+	__u64 out_addr;		/* in: buffer for the blob to send to the peer */
+	__u32 in_len;		/* in: size of the input blob, 0 on first call */
+	__u32 out_len;		/* in: size of out buffer, out: bytes written */
+	__u32 result;		/* out: KVM_NEGOTIATE_* */
+	__u32 flags;		/* in: must be zero */
+	__u64 vendor_status;	/* out: platform-specific status */
+	__u64 reserved[4];
 };
 
 #endif /* __LINUX_KVM_H */

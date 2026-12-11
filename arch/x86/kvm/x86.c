@@ -2415,6 +2415,10 @@ int kvm_vm_ioctl_check_extension(struct kvm *kvm, long ext)
 	case KVM_CAP_VM_TYPES:
 		r = kvm_caps.supported_vm_types;
 		break;
+	case KVM_CAP_MIGRATE_NEGOTIATE:
+		r = !kvm || kvm->arch.vm_type != KVM_X86_SNP_VM ||
+		    !!kvm_x86_ops.migrate_negotiate;
+		break;
 	case KVM_CAP_READONLY_MEM:
 		r = kvm ? kvm_arch_has_readonly_mem(kvm) : 1;
 		break;
@@ -4411,6 +4415,19 @@ long kvm_arch_vcpu_unlocked_ioctl(struct file *filp, unsigned int ioctl,
 		return kvm_x86_call(vcpu_mem_enc_unlocked_ioctl)(vcpu, argp);
 
 	return -ENOIOCTLCMD;
+}
+
+int kvm_arch_vm_migrate_negotiate(struct kvm *kvm,
+				  struct kvm_migrate_negotiate *neg)
+{
+	/* SNP VMs negotiate through the platform; everything else uses the stub. */
+	if (kvm->arch.vm_type == KVM_X86_SNP_VM) {
+		if (!kvm_x86_ops.migrate_negotiate)
+			return -ENOTTY;
+		return kvm_x86_call(migrate_negotiate)(kvm, neg);
+	}
+
+	return kvm_migrate_negotiate_stub(kvm, neg);
 }
 
 int kvm_arch_vm_ioctl(struct file *filp, unsigned int ioctl, unsigned long arg)

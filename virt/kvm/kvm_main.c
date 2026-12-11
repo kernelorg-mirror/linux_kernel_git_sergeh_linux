@@ -1116,6 +1116,15 @@ void __weak kvm_arch_create_vm_debugfs(struct kvm *kvm)
 {
 }
 
+/*
+ * Called after the global KVM debugfs directory is created, to add
+ * arch-specific entries under it.  They are removed together with the
+ * directory, so no per-arch destroy interface is needed.
+ */
+void __weak kvm_arch_create_debugfs(struct dentry *dir)
+{
+}
+
 /* Called only on cleanup and destruction paths when there are no users. */
 static inline struct kvm_io_bus *kvm_get_bus_for_destruction(struct kvm *kvm,
 							     enum kvm_bus idx)
@@ -5276,6 +5285,41 @@ do {										\
 		     sizeof_field(struct kvm_userspace_memory_region2, field));	\
 } while (0)
 
+int __weak kvm_arch_vm_migrate_negotiate(struct kvm *kvm,
+					 struct kvm_migrate_negotiate *neg)
+{
+	return -ENOTTY;
+}
+
+static int kvm_vm_ioctl_migrate_negotiate(struct kvm *kvm,
+					  struct kvm_migrate_negotiate __user *argp)
+{
+	struct kvm_migrate_negotiate neg;
+	int i, r;
+
+	if (copy_from_user(&neg, argp, sizeof(neg)))
+		return -EFAULT;
+
+	if (neg.flags)
+		return -EINVAL;
+	for (i = 0; i < ARRAY_SIZE(neg.reserved); i++)
+		if (neg.reserved[i])
+			return -EINVAL;
+
+	neg.result = KVM_NEGOTIATE_CANCEL;
+	neg.vendor_status = 0;
+
+	r = kvm_arch_vm_migrate_negotiate(kvm, &neg);
+	if (r == -ENOTTY)
+		return r;
+
+	/* Copy back also on error, to report vendor_status and out_len. */
+	if (copy_to_user(argp, &neg, sizeof(neg)))
+		return -EFAULT;
+
+	return r;
+}
+
 static long kvm_vm_ioctl(struct file *filp,
 			   unsigned int ioctl, unsigned long arg)
 {
@@ -5495,6 +5539,9 @@ static long kvm_vm_ioctl(struct file *filp,
 		break;
 	case KVM_GET_STATS_FD:
 		r = kvm_vm_ioctl_get_stats_fd(kvm);
+		break;
+	case KVM_MIGRATE_NEGOTIATE:
+		r = kvm_vm_ioctl_migrate_negotiate(kvm, argp);
 		break;
 #ifdef CONFIG_KVM_GUEST_MEMFD
 	case KVM_CREATE_GUEST_MEMFD: {
@@ -6503,6 +6550,8 @@ static void kvm_init_debug(void)
 				kvm_debugfs_dir,
 				(void *)(long)pdesc->offset, fops);
 	}
+
+	kvm_arch_create_debugfs(kvm_debugfs_dir);
 }
 
 static inline

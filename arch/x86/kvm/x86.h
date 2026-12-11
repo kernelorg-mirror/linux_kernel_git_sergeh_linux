@@ -915,4 +915,8 @@ int kvm_emulate_hypercall(struct kvm_vcpu *vcpu);
 
 void kvm_flush_pml_buffer(struct kvm_vcpu *vcpu, u16 pml_idx);
 
+int kvm_migrate_negotiate_stub(struct kvm *kvm,
+			       struct kvm_migrate_negotiate *neg);
+void kvm_migrate_negotiate_debugfs_init(struct dentry *dir);
+
 #endif

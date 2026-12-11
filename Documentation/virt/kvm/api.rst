@@ -6788,6 +6788,62 @@ if the guest_memfd memory was pinned in IOMMU page tables.
 
 See also: :ref:`KVM_SET_MEMORY_ATTRIBUTES`.
 
+.. _KVM_MIGRATE_NEGOTIATE:
+
+4.147 KVM_MIGRATE_NEGOTIATE
+---------------------------
+
+:Capability: KVM_CAP_MIGRATE_NEGOTIATE
+:Architectures: x86
+:Type: vm ioctl
+:Parameters: struct kvm_migrate_negotiate (in/out)
+:Returns: 0 on success, < 0 on error
+
+::
+
+  /* Values of kvm_migrate_negotiate.result */
+  enum {
+	KVM_NEGOTIATE_CONTINUE	= 0,
+	KVM_NEGOTIATE_DONE	= 1,
+	KVM_NEGOTIATE_CANCEL	= 2,
+  };
+
+  struct kvm_migrate_negotiate {
+	__u64 in_addr;
+	__u64 out_addr;
+	__u32 in_len;
+	__u32 out_len;
+	__u32 result;
+	__u32 flags;
+	__u64 vendor_status;
+	__u64 reserved[4];
+  };
+
+Drives the negotiation phase of a live migration, in which the platform
+security components of the source and the destination establish trust and
+agree on migration keys.  Userspace calls KVM_MIGRATE_NEGOTIATE repeatedly on
+both the source and the destination VM, relaying the blobs it produces to the
+peer, until it reports that the negotiation is complete or cancelled.  The
+blobs are opaque to userspace.
+
+The source makes the first call with ``in_len`` set to 0.  Every further call
+passes, in ``in_addr`` and ``in_len``, the blob most recently received from
+the peer.  ``out_addr`` and ``out_len`` describe a buffer for the blob to be
+sent to the peer; on return ``out_len`` holds the number of bytes written,
+which may be 0.  If the buffer is too small, the ioctl fails with ENOSPC and
+``out_len`` holds the required size.
+
+On success, ``result`` tells userspace what to do next:
+
+- KVM_NEGOTIATE_CONTINUE: send the out blob to the peer and call
+  KVM_MIGRATE_NEGOTIATE again with its reply.
+- KVM_NEGOTIATE_DONE: negotiation is complete on this side.  If ``out_len``
+  is not 0, the out blob must still be delivered to the peer.
+- KVM_NEGOTIATE_CANCEL: negotiation failed; the migration must be cancelled.
+
+``vendor_status`` holds a platform-specific status code for diagnostics,
+including when the ioctl fails.  ``flags`` and ``reserved`` must be zero.
+
 .. _kvm_run:
 
 5. The kvm_run structure
